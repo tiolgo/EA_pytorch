@@ -40,7 +40,7 @@ model = model.eval()
 
 
 
-image = Image.open("../dog_images/1.jpg")
+image = Image.open("../dog_images/7.jpg")
 image = transformResize(image)
 
 tensor_image = transformTensor(image).to(device)
