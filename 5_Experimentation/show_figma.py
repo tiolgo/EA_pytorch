@@ -40,14 +40,14 @@ model = model.eval()
 
 
 
-image = Image.open("../dog_images/8.jpg")
+image = Image.open("dog_images/8.jpg")
 image = transformResize(image)
 
 tensor_image = transformTensor(image).to(device)
 
 tensor_image = tensor_image.unsqueeze(0)
 
-modified_image = noise_generator(tensor_image, 1, 0.2, False, 0, device)
+modified_image = noise_generator(tensor_image, 0.1, 0.5, False, 0, device)
 
 modified_image = modified_image.squeeze() # Pour le passer dans le model
 
