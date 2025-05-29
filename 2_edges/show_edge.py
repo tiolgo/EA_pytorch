@@ -40,24 +40,24 @@ model = model.eval()
 
 
 
-image = Image.open("../dog_images/7.jpg")
+image = Image.open("../dog_images/0.jpg")
 image = transformResize(image)
 
 tensor_image = transformTensor(image).to(device)
 
-batch_image = multiple_copies_generator(tensor_image, 40, device)
+tensor_image = tensor_image.unsqueeze(0)
 
-modified_batch_image = noise_generator_edge(batch_image, 0.5, 56, 314, False, 0, False, 0, device)
+coord_list = find_best_patch(tensor_image, 56, 800, False, 0, device)
 
-modified_image = modified_batch_image[0].unsqueeze(0) # Pour le passer dans le model
+tensor_image_mutated = noise_generator_patch(tensor_image, coord_list, 0.1, 0.5, device)
 
-probability = through_model(modified_image, model, device)
-
+probability = through_model(tensor_image_mutated, model, device)
+ 
 val, idx = torch.max(probability, dim=1)
 
 print(val, idx)
 
-modified_image = modified_image.squeeze()
+modified_image = tensor_image_mutated.squeeze()
 
 image_restored = transformPIL(modified_image)
 
