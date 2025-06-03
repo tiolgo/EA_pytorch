@@ -35,7 +35,37 @@ model = model.eval()
 
 # TESTING ZONE
 
+results = []
+labels = [56, 298, 471, 613, 820]
+images_path = ["../dog_images/4.jpg"]
+
 
 # STABLE PARAMETERS
+for image_path in images_path:
+    for label in labels:
 
-best_pixels_algo(model, 1, "../dog_images/0.jpg", 285, 0.1, 0.2, device)
+        image = Image.open(image_path)
+        image = transformResize(image)
+        tensor_image = transformTensor(image).to(device)
+        epoch = 0
+
+        for i in range(10):
+
+            tensor_image, probability = best_pixels_algo(model, tensor_image, label, 0.5, 0.9, 0.01, device)
+            epoch += 1
+            if probability >= 0.9:
+                break
+
+        results.append({
+                            "image_path": image_path,
+                            "label": label,
+                            "epoch": epoch,
+                            "probability": probability,
+                        })
+    
+
+# CSV SECTION
+
+df_results = pd.DataFrame(results)
+
+df_results.to_csv("../csv/best_pixels_results_versatil.csv", index=False)
