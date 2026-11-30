@@ -1,120 +1,76 @@
-# 🧠 Structure-Aware Adversarial Attacks – Experimental Research
+# Structure-Aware Adversarial Image Generation
 
-This repository contains the full implementation, results, and thesis of my research on **structure-aware adversarial image generation**.
+An adversarial image looks unchanged to a person but makes a neural network predict a class chosen in advance. This repository contains my thesis on adversarial images and the code behind it. I built four ways of generating these images and compared them on ResNet-50: three evolutionary algorithms and one deterministic algorithm.
 
-> 📜 The full report, with methodology and analysis, is available in [`adversarial_images_thesis_Tidiane_Ciavarella.pdf`](./adversarial_images_thesis_Tidiane_Ciavarella.pdf).
+**Thesis:** University of Luxembourg, Applied Information Technology, June 2025, 81 pages. [Read the PDF](adversarial_images_thesis_Tidiane_Ciavarella.pdf).
 
----
+<p align="center">
+  <img src="docs/images/adversarial.png" width="720" alt="A dog photo after the attack, which looks unchanged, next to the same photo with the modified pixels exaggerated in pink">
+</p>
+<p align="center"><sub>Left: an adversarial image. Right: the same image with the modified pixels exaggerated so they can be seen (thesis, Figure 1.9).</sub></p>
 
-## 📌 Project Overview
+## The idea
 
-This is not a library, nor a tutorial.
-This is **research-grade code** — designed for experiments, automation, and insight.
+All attacks in this work are targeted: they pick a class, for example "cat", and change a small part of the image until the network gives that class a high probability. The algorithms only use the network's output probabilities, never its gradients.
 
-🧪 The project explores **4 distinct adversarial attack strategies** based on structural principles:
+<p align="center">
+  <img src="docs/images/prediction-shift.png" width="620" alt="The same dog photo classified 90% dog before the attack and 70% cat after">
+</p>
+<p align="center"><sub>The network's output for a clean image and for its adversarial version (thesis, Figure 1.8).</sub></p>
 
-1. **Edge-guided attacks** — using Sobel filters to constrain perturbations
-2. **Mask-based universal noise** — optimized neutral tensors applied to all images
-3. **YCbCr chrominance attacks** — modifying only chrominance channels via mutation
-4. **BestPixels** — deterministic pixel targeting based on model impact
+## The four methods
 
----
+| Method | How it works | Result (from the thesis) |
+|---|---|---|
+| **Edge-guided evolutionary algorithm**<br>`2_edges/` | Noise may only be placed on object contours, which are found with Sobel filters: horizontal, vertical, and two diagonal kernels. | Not always better than random placement when the amount of noise is unlimited. Clearly more effective when the noise budget is limited. |
+| **Universal masks**<br>`3_noise/` | A single noise mask is blended into any image, aiming to push every image toward the same class. | Did not reliably reach the target class, but changed the top-1 prediction in 30% of cases. |
+| **YCbCr evolutionary algorithm**<br>`1.5_YCbCr/` | Noise is applied to luminance and chrominance separately, then the image is converted back to RGB. | Converged significantly faster and fooled the network more often than the RGB version. Changing only chrominance cost much more computation for little visual gain. |
+| **best_pixels (deterministic)**<br>`4_best_pixels/` | Measures how much each pixel moves the prediction, then modifies the most influential pixels, step by step. | Tested on 5 random target classes × 5 base images: average target confidence between 96.9% and 99.9% after 4 to 6 iterations. That is about 750,000 forward passes, versus 800,000 in the worst case of the evolutionary algorithm. |
 
-## 📁 Project Structure
+## Two key parameters
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/reach.png" alt="The same dog with noise strength 0.05, 0.1 and 0.5"></td>
+    <td width="50%"><img src="docs/images/divider.png" alt="25% of the image modified with a coarse grid (divider 8) and a fine grid (divider 56)"></td>
+  </tr>
+  <tr>
+    <td><sub><code>reach</code> sets how strong the injected noise is (Figure 2.5).</sub></td>
+    <td><sub><code>divider</code> sets how finely the image is cut into zones. A finer grid places the same amount of noise more precisely (Figure 2.6).</sub></td>
+  </tr>
+</table>
+
+## Repository layout
 
 ```text
-📂 1_base/               ← Shared evolutionary components
- ├── ea_base.py              # Evolutionary algorithm base class
- ├── individual_test_*.py    # Controlled environment tests
- ├── show_base.py            # Visualization of image evolution
- └── testing_zone_*.py       # Automated experiments (HPC-ready)
-
-📂 2_edges/             ← Edge-guided attack implementation  
-📂 3_noise/             ← Universal noise via masks  
-📂 4_best_pixels/       ← BestPixels: deterministic selection  
-📂 1.5_YCbCr/           ← Chrominance-based perturbation logic
-
-📂 dog_images/          ← Dataset used for testing  
-📄 tools.py             ← Shared tools: mutation, batching, model handling  
-📄 LICENSE  
-📄 adversarial_images_thesis_Tidiane_Ciavarella.pdf
+1_base/             evolutionary algorithm: population, selection, crossover, mutation
+1.5_YCbCr/          YCbCr variant
+2_edges/            edge-guided variant
+3_noise/            universal masks
+4_best_pixels/      deterministic best_pixels algorithm
+5_Experimentation/  result plots and figures
+tools.py            shared code: noise generation, mutation, batching, model calls
+dog_images/         test images
 ```
 
-Each strategy folder contains:
+Each method folder contains:
+- the algorithm itself (`ea_*.py`, or `best_pixels_algo.py`);
+- `individual_test_*.py`, one run on one image;
+- `testing_zone_*.py`, parameter sweeps, run on the University of Luxembourg HPC cluster;
+- `show_*.py`, visualization of the results.
 
-* `ea.py`: the evolutionary algorithms implementations
-* `individual_test.py`: controlled tests in constrained environments
-* `show.py`: reconstruction and visualization of adversarial results
-* `testing_zone.py`: designed for automated HPC experimentation
-
----
-
-## ⚙️ Requirements
-
-* Python ≥ 3.8
-* PyTorch
-* timm
-* Hugging Face `transformers`
-* NumPy, Pandas, Matplotlib, Seaborn
-* Pillow, scikit-image
-
-Install via:
+## Run
 
 ```bash
 pip install -r requirements.txt
+cd 4_best_pixels
+python individual_test_best_pixels.py
 ```
 
----
+Run each script from inside its folder: images are loaded from `../dog_images/`, and every script adds the repository root to the Python path to import `tools.py`. Pretrained weights are downloaded on the first run.
 
-## 📦 Main Imports
+## License
 
-```python
-from transformers import (
-    AutoModelForImageClassification,
-    AutoProcessor,
-    AutoImageProcessor
-)
-import torch
-import torch.nn.functional as F
-import torchvision.transforms as transforms
-from PIL import Image
-import requests
-import matplotlib.pyplot as plt
-import random
-import numpy as np
-import pandas as pd
-import sys
-import math
-import itertools
-import time
-from mpl_toolkits.mplot3d import Axes3D
-import seaborn as sns
-import timm
-```
+Apache 2.0. If you use this work, please cite the thesis.
 
----
-
-## 🧠 Purpose
-
-This repository serves as a **proof of concept** to support a full research thesis on adversarial robustness.
-It focuses on **interpretable, structured perturbations** rather than black-box or random noise.
-
-It’s intended for:
-
-* Researchers exploring robustness and structure in adversarial ML
-* Developers interested in evolution-based optimization
-* Anyone seeking **non-random**, **interpretable**, and **efficient** adversarial generation
-
----
-
-## 📬 Contact
-
-Want to discuss, challenge, or build on this work?
-Feel free to reach out:
-
-📧 \[[tidarell.pro@gmail.com](mailto:tidarell.pro@gmail.com)]
-
----
-
-> © Tidiane Ciavarella — All methods and insights are original unless stated otherwise.
-> If you use this work, please cite or reference the original repository.
+Contact: tidarell.pro@gmail.com
